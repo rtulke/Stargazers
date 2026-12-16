@@ -22,7 +22,7 @@ public struct Refresher: Sendable {
     }
 
     /// Slightly more than the longest period.
-    private static let initialDepth: TimeInterval = 31 * 86_400
+    private static let depth: TimeInterval = 366 * 86_400
     /// Upper bound of extra stargazer pages (100 each) per repository and refresh.
     private static let maximumPages = 30
 
@@ -97,7 +97,14 @@ public struct Refresher: Sendable {
         var unavailable: [String] = []
         for name in options.customRepositories {
             do {
-                try await record(client.repository(named: name), customName: name)
+                let fetched = try await client.repository(named: name)
+                let id = fetched.snapshot.repository.id
+                if histories[id] != nil {
+                    // An own repository that the user also added by hand.
+                    histories[id]?.customName = name
+                } else {
+                    try await record(fetched, customName: name)
+                }
             } catch GitHubError.notFound {
                 unavailable.append(name)
             }
@@ -114,7 +121,15 @@ public struct Refresher: Sendable {
     private func deepen(
         _ fetched: GitHubClient.FetchedRepository, history: RepositoryHistory?, now: Date
     ) async throws -> RepositorySnapshot {
-        let target = history?.events.first?.date ?? now.addingTimeInterval(-Self.initialDepth)
+        let start = now.addingTimeInterval(-Self.depth)
+        var target = history?.events.first?.date ?? start
+        // Complete an archive that does not cover the longest period yet, unless the
+        // repository is so popular that the page limit was the reason.
+        if let history, let coverage = history.coverageStart, coverage > start,
+            history.events.count < Self.maximumPages * 100
+        {
+            target = min(target, start)
+        }
         var snapshot = fetched.snapshot
         var cursor = fetched.nextCursor
         var pages = 0
@@ -122,7 +137,9 @@ public struct Refresher: Sendable {
             let oldest = snapshot.events.last?.date, oldest > target
         {
             let next = try await client.repository(id: snapshot.repository.id, after: current)
-            snapshot.events += next.snapshot.events
+            // Pages shift when someone stars the repository in between.
+            let known = Set(snapshot.events.map(\.id))
+            snapshot.events += next.snapshot.events.filter { !known.contains($0.id) }
             cursor = next.nextCursor
             pages += 1
         }

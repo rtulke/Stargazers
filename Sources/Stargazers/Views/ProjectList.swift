@@ -54,6 +54,8 @@ private struct ProjectRowView: View {
                     .frame(width: 72, height: 22)
                 GrowthLabel(growth: row.growth)
                     .fontWeight(.semibold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .frame(width: 56, alignment: .trailing)
             }
         }
@@ -70,7 +72,7 @@ private struct ProjectRowView: View {
     }
 
     private var title: String {
-        repository.owner == model.state.accountLogin ? repository.name : repository.nameWithOwner
+        repository.displayName(for: model.state.accountLogin)
     }
 
     @ViewBuilder

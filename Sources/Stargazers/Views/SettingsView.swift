@@ -1,4 +1,3 @@
-import ServiceManagement
 import StargazersCore
 import SwiftUI
 
@@ -24,18 +23,12 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
-    @State private var launchError: String?
 
     var body: some View {
         @Bindable var model = model
         Form {
             Section {
-                Toggle("Launch at login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
-                if let launchError {
-                    Text(launchError).font(.caption).foregroundStyle(.red)
-                }
+                LaunchAtLoginToggle()
                 Toggle("Notify about star changes", isOn: $model.notificationsEnabled)
                 Toggle("Check for updates daily", isOn: $model.checksForUpdates)
             }
@@ -56,18 +49,6 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-    }
-
-    private func setLaunchAtLogin(_ enabled: Bool) {
-        let service = SMAppService.mainApp
-        guard enabled != (service.status == .enabled) else { return }
-        do {
-            if enabled { try service.register() } else { try service.unregister() }
-            launchError = nil
-        } catch {
-            launchError = error.localizedDescription
-            launchAtLogin = service.status == .enabled
-        }
     }
 }
 
@@ -219,7 +200,7 @@ private struct AboutView: View {
         Task {
             do {
                 try await model.checkForUpdates()
-                updateStatus = .upToDate
+                updateStatus = model.availableVersion == nil ? .upToDate : .idle
             } catch {
                 updateStatus = .failed
             }

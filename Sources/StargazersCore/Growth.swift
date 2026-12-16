@@ -2,7 +2,7 @@ import Foundation
 
 /// Rolling time window used for growth figures.
 public enum Period: String, CaseIterable, Codable, Sendable, Identifiable {
-    case day, week, month
+    case day, week, month, year
 
     public var id: Self { self }
 
@@ -11,10 +11,17 @@ public enum Period: String, CaseIterable, Codable, Sendable, Identifiable {
         case .day: 24
         case .week: 7
         case .month: 30
+        case .year: 12
         }
     }
 
-    public var bucketLength: TimeInterval { self == .day ? 3_600 : 86_400 }
+    public var bucketLength: TimeInterval {
+        switch self {
+        case .day: 3_600
+        case .week, .month: 86_400
+        case .year: 365 * 86_400 / 12
+        }
+    }
     public var duration: TimeInterval { Double(bucketCount) * bucketLength }
 }
 

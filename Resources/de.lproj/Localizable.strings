@@ -89,3 +89,6 @@
 "Checking …" = "Wird geprüft …";
 "You have the latest version." = "Du hast die neueste Version.";
 "The check failed. Please try again later." = "Die Prüfung ist fehlgeschlagen. Bitte versuche es später erneut.";
+"Please allow Stargazers under Login Items in System Settings." = "Bitte erlaube Stargazers in den Systemeinstellungen unter „Anmeldeobjekte“.";
+"Year" = "Jahr";
+"12 months" = "12 Monaten";

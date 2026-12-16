@@ -38,15 +38,19 @@ struct SummaryView: View {
     @ViewBuilder
     private var caption: some View {
         if let hovered {
-            let date =
-                period == .day
-                ? hovered.start.formatted(.dateTime.weekday().hour().minute())
-                : hovered.start.formatted(.dateTime.weekday().day().month())
-            Text("from \(date): \((hovered.gained - hovered.lost).signed)")
+            Text("from \(format(hovered.start)): \((hovered.gained - hovered.lost).signed)")
         } else if let rate = growth.rate, growth.net != 0 {
             Text("\(rate.formatted(.percent.precision(.fractionLength(1)).sign(strategy: .always()))) in \(periodName)")
         } else {
             Text("in \(periodName)")
+        }
+    }
+
+    private func format(_ date: Date) -> String {
+        switch period {
+        case .day: date.formatted(.dateTime.weekday().hour().minute())
+        case .week, .month: date.formatted(.dateTime.weekday().day().month())
+        case .year: date.formatted(.dateTime.day().month().year())
         }
     }
 
@@ -55,6 +59,7 @@ struct SummaryView: View {
         case .day: String(localized: "24 hours")
         case .week: String(localized: "7 days")
         case .month: String(localized: "30 days")
+        case .year: String(localized: "12 months")
         }
     }
 

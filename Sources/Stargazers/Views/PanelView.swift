@@ -42,6 +42,7 @@ struct PanelView: View {
                 Text("Day").tag(Period.day)
                 Text("Week").tag(Period.week)
                 Text("Month").tag(Period.month)
+                Text("Year").tag(Period.year)
             }
             .pickerStyle(.segmented)
             .labelsHidden()

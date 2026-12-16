@@ -56,6 +56,11 @@ struct ConnectView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
+            VStack(spacing: 4) {
+                LaunchAtLoginToggle()
+            }
+            .toggleStyle(.checkbox)
+
             if let message {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
                     .symbolRenderingMode(.multicolor)

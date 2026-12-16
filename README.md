@@ -13,7 +13,7 @@ Stargazers is an independent project and not affiliated with GitHub.
 
 ## Features
 
-- Growth per project in a scrollable list, for the last 24 hours, 7 days or 30 days
+- Growth per project in a scrollable list, for the last 24 hours, 7 days, 30 days or 12 months
 - Growth is available right after the first refresh, since GitHub reports when each star was given
 - Activity feed: who starred which project, and when stars were lost
 - Notifications about new and lost stars

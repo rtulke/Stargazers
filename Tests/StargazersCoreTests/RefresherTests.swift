@@ -52,13 +52,32 @@ private func client(status: Int = 200, _ respond: @escaping @Sendable (String) -
     @Test func followsStargazerPagesUntilThePeriodIsCovered() async throws {
         let client = client { body in
             body.contains("node(id") 
-                ? #"{"data":{"node":\#(repositoryJSON("A", "me/a", stars: 3, starredAt: ["2026-12-10T10:00:00Z", "2026-01-01T10:00:00Z"], cursor: "p3"))}}"#
+                ? #"{"data":{"node":\#(repositoryJSON("A", "me/a", stars: 3, starredAt: ["2026-12-10T10:00:00Z", "2025-12-10T10:00:00Z"], cursor: "p3"))}}"#
                 : listing([repositoryJSON("A", "me/a", stars: 3, starredAt: ["2026-12-16T10:00:00Z"], cursor: "p2")])
         }
         let result = try await Refresher(client: client).refresh(.init(), options: .init(), now: date)
         let history = try #require(result.state.histories["A"])
         #expect(history.events.count == 3)
-        #expect(!Growth(histories: [history], period: .month, now: date).isPartial)
+        #expect(!Growth(histories: [history], period: .year, now: date).isPartial)
+    }
+
+    @Test func existingArchiveIsCompletedForTheYear() async throws {
+        let recent = "2026-12-16T10:00:00Z"
+        let client = client { body in
+            body.contains("node(id")
+                ? #"{"data":{"node":\#(repositoryJSON("A", "me/a", stars: 3, starredAt: [recent, "2026-03-01T10:00:00Z", "2025-01-01T10:00:00Z"]))}}"#
+                : listing([repositoryJSON("A", "me/a", stars: 3, starredAt: [recent], cursor: "p2")])
+        }
+        let short = RepositorySnapshot(
+            repository: Repository(id: "A", nameWithOwner: "me/a", url: URL(string: "https://github.com/me/a")!, stars: 3),
+            events: [StarEvent(userID: "A-\(recent)", login: "user0", date: ISO8601DateFormatter().date(from: recent)!)],
+            hasOlderEvents: true)
+        let previous = TrackerState(
+            accountLogin: "me", lastRefresh: date, histories: ["A": RepositoryHistory(snapshot: short, now: date)])
+        let result = try await Refresher(client: client).refresh(previous, options: .init(), now: date)
+        #expect(result.changes.isEmpty)
+        let growth = Growth(histories: result.state.histories.values, period: .year, now: date)
+        #expect(growth.gained == 2 && growth.lost == 0 && !growth.isPartial)
     }
 
     @Test func repositoryDroppingToZeroBehindTheListingIsALoss() async throws {
@@ -82,6 +101,23 @@ private func client(status: Int = 200, _ respond: @escaping @Sendable (String) -
         let result = try await Refresher(client: client)
             .refresh(.init(), options: .init(customRepositories: ["x/y"]), now: date)
         #expect(result.unavailable == ["x/y"])
+    }
+
+    @Test func ownRepositoryAddedByHandIsExemptFromTheFilter() async throws {
+        let client = client { body in
+            let repository = repositoryJSON("A", "me/a", stars: 1, starredAt: ["2026-12-16T10:00:00Z"])
+            return body.contains("repository(owner")
+                ? #"{"data":{"repository":\#(repository)}}"# : listing([repository])
+        }
+        let refresher = Refresher(client: client)
+        let added = try await refresher
+            .refresh(.init(), options: .init(customRepositories: ["me/a"]), now: date)
+        var filter = RepositoryFilter()
+        filter.sources = false
+        #expect(filter.includes(try #require(added.state.histories["A"])))
+
+        let removed = try await refresher.refresh(added.state, options: .init(), now: date)
+        #expect(!filter.includes(try #require(removed.state.histories["A"])))
     }
 
     @Test func mapsUnauthorized() async {

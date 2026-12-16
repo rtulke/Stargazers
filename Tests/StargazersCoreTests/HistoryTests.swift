@@ -81,6 +81,8 @@ func snapshot(_ stars: Int, _ events: [StarEvent], older: Bool = false) -> Repos
         #expect(week.rate == 0.2)
         #expect(week.buckets.map(\.gained) == [0, 0, 0, 0, 0, 1, 1])
         #expect(Growth(histories: [history], period: .month, now: now).gained == 3)
+        let year = Growth(histories: [history], period: .year, now: now)
+        #expect(year.buckets.count == 12 && year.buckets.last?.gained == 3)
     }
 
     @Test func noRateWithoutABase() {

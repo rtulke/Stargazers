@@ -74,7 +74,13 @@ final class AppModel {
     var checksForUpdates: Bool {
         didSet {
             defaults.set(checksForUpdates, forKey: "checksForUpdates")
-            if checksForUpdates { scheduleRefreshes() } else { availableVersion = nil }
+            if checksForUpdates {
+                scheduleRefreshes()
+            } else {
+                updateTask?.cancel()
+                lastUpdateCheck = nil
+                availableVersion = nil
+            }
         }
     }
     private(set) var customRepositories: [String] {
@@ -95,7 +101,9 @@ final class AppModel {
     private let notifier = Notifier()
     private var schedule: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
+    /// Last successful check; failed ones are repeated with the next refresh.
     private var lastUpdateCheck: Date?
+    private var updateTask: Task<Void, Never>?
     private var wakeObserver: (any NSObjectProtocol)?
 
     init() {
@@ -149,7 +157,7 @@ final class AppModel {
 
     /// `search` matches the repository name or its language.
     func projectRows(now: Date, search: String = "") -> [ProjectRow] {
-        let rows = visibleHistories.filter { Self.matches($0.repository, search) }.map {
+        let rows = visibleHistories.filter { $0.repository.matches(search, account: state.accountLogin) }.map {
             ProjectRow(repository: $0.repository, growth: Growth(histories: [$0], period: period, now: now))
         }
         func byName(_ a: ProjectRow, _ b: ProjectRow) -> Bool {
@@ -162,17 +170,12 @@ final class AppModel {
         }
     }
 
-    private static func matches(_ repository: Repository, _ search: String) -> Bool {
-        search.isEmpty || repository.nameWithOwner.localizedStandardContains(search)
-            || repository.languageName?.localizedStandardContains(search) == true
-    }
-
     /// `search` matches the repository or the user who starred it.
     func activity(search: String = "", limit: Int = 200) -> [ActivityEntry] {
         var entries: [ActivityEntry] = []
         for history in visibleHistories {
             let repository = history.repository
-            let isMatch = Self.matches(repository, search)
+            let isMatch = repository.matches(search, account: state.accountLogin)
             let events = history.events.lazy.filter { isMatch || $0.login.localizedStandardContains(search) }
             entries += events.prefix(limit).map {
                 ActivityEntry(
@@ -252,7 +255,14 @@ final class AppModel {
     func removeRepository(_ name: String) {
         customRepositories.removeAll { $0 == name }
         unavailableRepositories.removeAll { $0 == name }
-        state.histories = state.histories.filter { $0.value.customName != name }
+        for (id, history) in state.histories where history.customName == name {
+            // Own repositories stay listed and must keep their history.
+            if history.repository.owner == state.accountLogin {
+                state.histories[id]?.customName = nil
+            } else {
+                state.histories[id] = nil
+            }
+        }
         persist()
         // A refresh in flight would bring the repository back.
         if isRefreshing { refreshNow() }
@@ -277,16 +287,19 @@ final class AppModel {
 
     /// Asks GitHub for a newer release.
     func checkForUpdates() async throws {
-        lastUpdateCheck = .now
-        availableVersion = try await UpdateChecker(repository: AppInfo.repository)
+        let version = try await UpdateChecker(repository: AppInfo.repository)
             .newerVersion(than: AppInfo.version)
+        try Task.checkCancellation()
+        lastUpdateCheck = .now
+        availableVersion = version
     }
 
     private func checkForUpdatesIfDue() {
         guard checksForUpdates, lastUpdateCheck.map({ Date.now.timeIntervalSince($0) > 86_400 }) ?? true
         else { return }
-        // Being offline is no reason to bother the user; the next check is due tomorrow.
-        Task { try? await checkForUpdates() }
+        updateTask?.cancel()
+        // Being offline is no reason to bother the user.
+        updateTask = Task { try? await checkForUpdates() }
     }
 
     /// Restarts the refresh timer, refreshing immediately if the data is due.

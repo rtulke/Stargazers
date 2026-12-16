@@ -32,6 +32,17 @@ public struct Repository: Codable, Identifiable, Hashable, Sendable {
     public var owner: String { String(nameWithOwner.prefix { $0 != "/" }) }
     public var name: String { String(nameWithOwner.drop { $0 != "/" }.dropFirst()) }
     public var stargazersURL: URL { url.appending(path: "stargazers") }
+
+    /// The name as listed for `account`: the owner is only spelled out for repositories of others.
+    public func displayName(for account: String?) -> String {
+        owner == account ? name : nameWithOwner
+    }
+
+    /// Matches the displayed name or the language, so the account's own login finds nothing.
+    public func matches(_ search: String, account: String?) -> Bool {
+        search.isEmpty || displayName(for: account).localizedStandardContains(search)
+            || languageName?.localizedStandardContains(search) == true
+    }
 }
 
 /// A single user starring a repository.
