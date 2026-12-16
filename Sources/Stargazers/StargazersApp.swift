@@ -1,14 +1,14 @@
 import SwiftUI
 
 @main
-struct GitHubStarWatcherApp: App {
+struct StargazersApp: App {
     @State private var model: AppModel
 
     init() {
         let model = AppModel()
         _model = State(initialValue: model)
         #if DEBUG
-            if let path = ProcessInfo.processInfo.environment["GSW_SCREENSHOT"] {
+            if let path = ProcessInfo.processInfo.environment["STARGAZERS_SCREENSHOT"] {
                 DemoData.renderScreenshots(to: URL(filePath: path), model: model)
                 return
             }
@@ -37,7 +37,7 @@ private struct MenuBarLabel: View {
 
     var body: some View {
         Image(systemName: model.lastError == nil ? "star.fill" : "star.slash")
-            .accessibilityLabel("GitHub Star Watcher")
+            .accessibilityLabel("Stargazers")
         if let text = model.menuBarText {
             Text(text)
         }

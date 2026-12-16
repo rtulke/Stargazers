@@ -1,5 +1,5 @@
 import ServiceManagement
-import StarWatcherCore
+import StargazersCore
 import SwiftUI
 
 struct SettingsView: View {
@@ -37,12 +37,13 @@ private struct GeneralSettings: View {
                     Text(launchError).font(.caption).foregroundStyle(.red)
                 }
                 Toggle("Notify about star changes", isOn: $model.notificationsEnabled)
+                Toggle("Check for updates daily", isOn: $model.checksForUpdates)
             }
             Section {
                 Picker("Show in menu bar", selection: $model.menuBarDisplay) {
                     Text("Icon only").tag(MenuBarDisplay.icon)
                     Text("Growth in selected period").tag(MenuBarDisplay.growth)
-                    Text("Total stars").tag(MenuBarDisplay.total)
+                    Text("Stars received").tag(MenuBarDisplay.total)
                 }
                 Picker("Refresh every", selection: $model.refreshMinutes) {
                     ForEach([5, 15, 30, 60, 180], id: \.self) { minutes in
@@ -78,10 +79,27 @@ private struct RepositorySettings: View {
     var body: some View {
         @Bindable var model = model
         Form {
-            Section("My Projects") {
-                Toggle("Show forks", isOn: $model.showForks)
-                Toggle("Show archived projects", isOn: $model.showArchived)
-                Toggle("Show projects without stars", isOn: $model.showStarless)
+            Section {
+                Toggle("Sources (no forks)", isOn: $model.filter.sources)
+                Toggle("Forks", isOn: $model.filter.forks)
+                Toggle("Public", isOn: $model.filter.publicRepositories)
+                Toggle("Private", isOn: $model.filter.privateRepositories)
+                Toggle("Archived", isOn: $model.filter.archived)
+                Toggle("Show projects without stars", isOn: $model.filter.starless)
+            } header: {
+                HStack {
+                    Text("My Projects")
+                    Spacer()
+                    Button("All") { model.filter.selectAllKinds() }
+                        .disabled(model.filter.includesAllKinds)
+                    Button("Only sources") { model.filter.selectOnlySources() }
+                        .disabled(model.filter.includesOnlySources)
+                }
+                .controlSize(.small)
+            } footer: {
+                Text("Projects that are switched off count neither towards the totals nor trigger notifications.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Section("Other Projects") {
                 ForEach(model.customRepositories, id: \.self) { name in
@@ -143,6 +161,13 @@ private struct AccountSettings: View {
 }
 
 private struct AboutView: View {
+    private enum UpdateStatus {
+        case idle, checking, upToDate, failed
+    }
+
+    @Environment(AppModel.self) private var model
+    @State private var updateStatus = UpdateStatus.idle
+
     var body: some View {
         VStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage)
@@ -158,9 +183,46 @@ private struct AboutView: View {
             }
             .padding(.top, 6)
             Link(destination: AppInfo.projectURL) {
-                Text(verbatim: "github.com/rtulke/GithubStarWatcher")
+                Text(verbatim: "github.com/rtulke/Stargazers")
             }
+            updates
+                .frame(height: 44)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private var updates: some View {
+        if let version = model.availableVersion {
+            Link("Download version \(version)", destination: AppInfo.latestReleaseURL)
+                .buttonStyle(.borderedProminent)
+        } else {
+            VStack(spacing: 4) {
+                Button("Check for Updates", action: checkForUpdates)
+                    .disabled(updateStatus == .checking)
+                Group {
+                    switch updateStatus {
+                    case .idle: Text(verbatim: " ")
+                    case .checking: Text("Checking …")
+                    case .upToDate: Text("You have the latest version.")
+                    case .failed: Text("The check failed. Please try again later.")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func checkForUpdates() {
+        updateStatus = .checking
+        Task {
+            do {
+                try await model.checkForUpdates()
+                updateStatus = .upToDate
+            } catch {
+                updateStatus = .failed
+            }
+        }
     }
 }

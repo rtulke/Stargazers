@@ -1,4 +1,4 @@
-import StarWatcherCore
+import StargazersCore
 import SwiftUI
 
 /// Content of the menu bar window.
@@ -7,6 +7,8 @@ struct PanelView: View {
 
     @Environment(AppModel.self) private var model
     @State var tab = Tab.projects
+    @State private var search = ""
+    @FocusState private var isSearchFocused: Bool
     /// Fixed reference date for screenshots.
     var fixedDate: Date?
 
@@ -20,6 +22,10 @@ struct PanelView: View {
                     ConnectView()
                 }
                 Divider()
+                if let version = model.availableVersion {
+                    UpdateBanner(version: version)
+                    Divider()
+                }
                 FooterView()
             }
         }
@@ -48,6 +54,7 @@ struct PanelView: View {
             TabButton(title: "Projects", tab: .projects, selection: $tab)
             TabButton(title: "Activity", tab: .activity, selection: $tab)
             Spacer()
+            FilterMenu()
             if tab == .projects {
                 Menu {
                     Picker("Sort by", selection: $model.sortOrder) {
@@ -66,12 +73,108 @@ struct PanelView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.top, 8)
 
-        switch tab {
-        case .projects: ProjectList(rows: model.projectRows(now: now))
-        case .activity: ActivityList(entries: model.activity(), now: now)
+        SearchField(text: $search, isFocused: $isSearchFocused)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+
+        if model.isFilterHidingEverything {
+            ContentUnavailableView {
+                Label("All projects are filtered out", systemImage: "line.3.horizontal.decrease.circle")
+            } actions: {
+                Button("Show All") { model.filter.selectAllKinds() }
+            }
+            .frame(maxHeight: .infinity)
+        } else {
+            let query = search.trimmingCharacters(in: .whitespaces)
+            switch tab {
+            case .projects: ProjectList(rows: model.projectRows(now: now, search: query), search: query)
+            case .activity: ActivityList(entries: model.activity(search: query), now: now, search: query)
+            }
         }
+    }
+}
+
+private struct SearchField: View {
+    @Binding var text: String
+    var isFocused: FocusState<Bool>.Binding
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("Search", text: $text)
+                .textFieldStyle(.plain)
+                .focused(isFocused)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 7))
+        .background {
+            // Invisible target for the keyboard shortcut.
+            Button("Search") { isFocused.wrappedValue = true }
+                .keyboardShortcut("f")
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct UpdateBanner: View {
+    let version: String
+
+    var body: some View {
+        HStack {
+            Label("Version \(version) is available", systemImage: "arrow.down.circle.fill")
+            Spacer()
+            Link("Download", destination: AppInfo.latestReleaseURL)
+        }
+        .font(.callout)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.accentColor.opacity(0.12))
+    }
+}
+
+/// Selects which repositories are listed and counted.
+private struct FilterMenu: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        let isActive = !model.filter.includesAllKinds
+        Menu {
+            Button("All") { model.filter.selectAllKinds() }
+                .disabled(model.filter.includesAllKinds)
+            Button("Only sources") { model.filter.selectOnlySources() }
+                .disabled(model.filter.includesOnlySources)
+            Divider()
+            Toggle("Sources (no forks)", isOn: $model.filter.sources)
+            Toggle("Forks", isOn: $model.filter.forks)
+            Divider()
+            Toggle("Public", isOn: $model.filter.publicRepositories)
+            Toggle("Private", isOn: $model.filter.privateRepositories)
+            Divider()
+            Toggle("Archived", isOn: $model.filter.archived)
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease.circle" + (isActive ? ".fill" : ""))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Filter")
+        .accessibilityLabel("Filter")
     }
 }
 

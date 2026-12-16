@@ -10,7 +10,7 @@ public struct HistoryStorage: Sendable {
 
     public static var standard: HistoryStorage {
         HistoryStorage(
-            fileURL: URL.applicationSupportDirectory.appending(path: "GitHubStarWatcher/history.json"))
+            fileURL: URL.applicationSupportDirectory.appending(path: "Stargazers/history.json"))
     }
 
     /// Returns an empty state if nothing was stored yet. An unreadable file is

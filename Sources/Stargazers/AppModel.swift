@@ -1,6 +1,6 @@
 import AppKit
 import Observation
-import StarWatcherCore
+import StargazersCore
 
 enum AuthMethod: String {
     case none, githubCLI, personalToken
@@ -43,6 +43,8 @@ final class AppModel {
     private(set) var isRefreshing = false
     private(set) var lastError: String?
     private(set) var unavailableRepositories: [String] = []
+    /// Version of a newer release, if there is one.
+    private(set) var availableVersion: String?
 
     // MARK: Preferences
 
@@ -56,45 +58,63 @@ final class AppModel {
             scheduleRefreshes()
         }
     }
-    var showStarless: Bool {
+    var filter: RepositoryFilter {
         didSet {
-            defaults.set(showStarless, forKey: "showStarless")
-            if showStarless { refreshNow() }
+            for (key, path) in Self.filterKeys { defaults.set(filter[keyPath: path], forKey: key) }
+            // Starless repositories are only fetched on demand.
+            if filter.starless, !oldValue.starless { refreshNow() }
         }
     }
-    var showForks: Bool { didSet { defaults.set(showForks, forKey: "showForks") } }
-    var showArchived: Bool { didSet { defaults.set(showArchived, forKey: "showArchived") } }
     var notificationsEnabled: Bool {
         didSet {
             defaults.set(notificationsEnabled, forKey: "notificationsEnabled")
             if notificationsEnabled { notifier.requestPermission() }
         }
     }
+    var checksForUpdates: Bool {
+        didSet {
+            defaults.set(checksForUpdates, forKey: "checksForUpdates")
+            if checksForUpdates { scheduleRefreshes() } else { availableVersion = nil }
+        }
+    }
     private(set) var customRepositories: [String] {
         didSet { defaults.set(customRepositories, forKey: "customRepositories") }
     }
+
+    private static let filterKeys: [(String, WritableKeyPath<RepositoryFilter, Bool> & Sendable)] = [
+        ("showSources", \.sources),
+        ("showForks", \.forks),
+        ("showPublic", \.publicRepositories),
+        ("showPrivate", \.privateRepositories),
+        ("showArchived", \.archived),
+        ("showStarless", \.starless),
+    ]
 
     private let defaults = UserDefaults.standard
     private let storage = HistoryStorage.standard
     private let notifier = Notifier()
     private var schedule: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
+    private var lastUpdateCheck: Date?
     private var wakeObserver: (any NSObjectProtocol)?
 
     init() {
         let defaults = UserDefaults.standard
         defaults.register(defaults: [
-            "refreshMinutes": 30, "showForks": true, "showArchived": true, "notificationsEnabled": true,
+            "refreshMinutes": 30, "notificationsEnabled": true, "checksForUpdates": true,
         ])
         authMethod = Self.load("authMethod", .none)
         period = Self.load("period", .week)
         sortOrder = Self.load("sortOrder", .growth)
         menuBarDisplay = Self.load("menuBarDisplay", .growth)
         refreshMinutes = max(5, defaults.integer(forKey: "refreshMinutes"))
-        showStarless = defaults.bool(forKey: "showStarless")
-        showForks = defaults.bool(forKey: "showForks")
-        showArchived = defaults.bool(forKey: "showArchived")
+        var filter = RepositoryFilter()
+        for (key, path) in Self.filterKeys where defaults.object(forKey: key) != nil {
+            filter[keyPath: path] = defaults.bool(forKey: key)
+        }
+        self.filter = filter
         notificationsEnabled = defaults.bool(forKey: "notificationsEnabled")
+        checksForUpdates = defaults.bool(forKey: "checksForUpdates")
         customRepositories = defaults.stringArray(forKey: "customRepositories") ?? []
         state = TrackerState()
     }
@@ -112,21 +132,24 @@ final class AppModel {
     var isConnected: Bool { authMethod != .none }
 
     private var visibleHistories: [RepositoryHistory] {
-        state.histories.values.filter { history in
-            if history.customName != nil { return true }
-            let repository = history.repository
-            return (showStarless || repository.stars > 0 || !history.losses.isEmpty)
-                && (showForks || !repository.isFork)
-                && (showArchived || !repository.isArchived)
-        }
+        state.histories.values.filter(filter.includes)
+    }
+
+    /// True when there is something to show that the filter hides.
+    var isFilterHidingEverything: Bool {
+        guard !filter.includesAllKinds else { return false }
+        var unfiltered = filter
+        unfiltered.selectAllKinds()
+        return visibleHistories.isEmpty && state.histories.values.contains(where: unfiltered.includes)
     }
 
     func totalGrowth(now: Date) -> Growth {
         Growth(histories: visibleHistories, period: period, now: now)
     }
 
-    func projectRows(now: Date) -> [ProjectRow] {
-        let rows = visibleHistories.map {
+    /// `search` matches the repository name or its language.
+    func projectRows(now: Date, search: String = "") -> [ProjectRow] {
+        let rows = visibleHistories.filter { Self.matches($0.repository, search) }.map {
             ProjectRow(repository: $0.repository, growth: Growth(histories: [$0], period: period, now: now))
         }
         func byName(_ a: ProjectRow, _ b: ProjectRow) -> Bool {
@@ -139,16 +162,24 @@ final class AppModel {
         }
     }
 
-    func activity(limit: Int = 200) -> [ActivityEntry] {
+    private static func matches(_ repository: Repository, _ search: String) -> Bool {
+        search.isEmpty || repository.nameWithOwner.localizedStandardContains(search)
+            || repository.languageName?.localizedStandardContains(search) == true
+    }
+
+    /// `search` matches the repository or the user who starred it.
+    func activity(search: String = "", limit: Int = 200) -> [ActivityEntry] {
         var entries: [ActivityEntry] = []
         for history in visibleHistories {
             let repository = history.repository
-            entries += history.events.prefix(limit).map {
+            let isMatch = Self.matches(repository, search)
+            let events = history.events.lazy.filter { isMatch || $0.login.localizedStandardContains(search) }
+            entries += events.prefix(limit).map {
                 ActivityEntry(
                     id: "\(repository.id)+\($0.userID)+\($0.date.timeIntervalSince1970)",
                     repository: repository, date: $0.date, kind: .gained($0))
             }
-            entries += history.losses.map {
+            entries += (isMatch ? history.losses : []).map {
                 ActivityEntry(
                     id: "\(repository.id)-\($0.date.timeIntervalSince1970)",
                     repository: repository, date: $0.date, kind: .lost($0.count))
@@ -244,12 +275,27 @@ final class AppModel {
         }
     }
 
+    /// Asks GitHub for a newer release.
+    func checkForUpdates() async throws {
+        lastUpdateCheck = .now
+        availableVersion = try await UpdateChecker(repository: AppInfo.repository)
+            .newerVersion(than: AppInfo.version)
+    }
+
+    private func checkForUpdatesIfDue() {
+        guard checksForUpdates, lastUpdateCheck.map({ Date.now.timeIntervalSince($0) > 86_400 }) ?? true
+        else { return }
+        // Being offline is no reason to bother the user; the next check is due tomorrow.
+        Task { try? await checkForUpdates() }
+    }
+
     /// Restarts the refresh timer, refreshing immediately if the data is due.
     private func scheduleRefreshes() {
         schedule?.cancel()
         schedule = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
+                self.checkForUpdatesIfDue()
                 let interval = TimeInterval(self.refreshMinutes * 60)
                 let age = self.state.lastRefresh.map { Date.now.timeIntervalSince($0) } ?? .infinity
                 var delay = interval - age
@@ -286,13 +332,16 @@ final class AppModel {
         do {
             let result = try await Refresher(client: GitHubClient(token: token)).refresh(
                 state,
-                options: .init(includeStarless: showStarless, customRepositories: customRepositories))
+                options: .init(includeStarless: filter.starless, customRepositories: customRepositories))
             guard !Task.isCancelled else { return }
             state = result.state
             unavailableRepositories = result.unavailable
             lastError = nil
             persist()
-            if notificationsEnabled { notifier.post(result.changes) }
+            if notificationsEnabled {
+                let visible = Set(visibleHistories.map(\.repository.id))
+                notifier.post(result.changes.filter { visible.contains($0.repository.id) })
+            }
         } catch {
             guard !Task.isCancelled else { return }
             lastError = Self.describe(error)
@@ -328,6 +377,7 @@ final class AppModel {
             authMethod = .githubCLI
             period = .week
             sortOrder = .growth
+            filter = RepositoryFilter()
         }
     #endif
 }

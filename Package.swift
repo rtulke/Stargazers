@@ -2,18 +2,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "GitHubStarWatcher",
+    name: "Stargazers",
     defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "StarWatcherCore"),
+        .target(name: "StargazersCore"),
         .executableTarget(
-            name: "GitHubStarWatcher",
-            dependencies: ["StarWatcherCore"]
+            name: "Stargazers",
+            dependencies: ["StargazersCore"]
         ),
         .testTarget(
-            name: "StarWatcherCoreTests",
-            dependencies: ["StarWatcherCore"]
+            name: "StargazersCoreTests",
+            dependencies: ["StargazersCore"]
         ),
     ]
 )

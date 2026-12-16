@@ -38,7 +38,7 @@ public enum TokenKeychain {
     private static var query: [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
-            kSecAttrService: "com.rtulke.GithubStarWatcher",
+            kSecAttrService: "com.rtulke.Stargazers",
             kSecAttrAccount: "github.com",
         ]
     }
@@ -58,7 +58,7 @@ public enum TokenKeychain {
         delete()
         var item = query
         item[kSecValueData] = Data(token.utf8)
-        item[kSecAttrLabel] = "GitHub Star Watcher"
+        item[kSecAttrLabel] = "Stargazers"
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 

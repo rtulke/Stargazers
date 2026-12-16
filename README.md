@@ -1,6 +1,7 @@
-# GitHub Star Watcher
+# Stargazers
 
 A small native macOS menu bar app that shows how the stars of your GitHub projects develop.
+Stargazers is an independent project and not affiliated with GitHub.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![macOS](https://img.shields.io/badge/macOS-14%2B-lightgrey.svg)
@@ -17,14 +18,19 @@ A small native macOS menu bar app that shows how the stars of your GitHub projec
 - Activity feed: who starred which project, and when stars were lost
 - Notifications about new and lost stars
 - Growth or total stars next to the menu bar icon
+- Choose what counts: sources, forks, public, private and archived repositories
+- Search projects by name or language, and the activity feed by user
 - Watch repositories of other owners as well
+- Daily check for new releases (can be turned off)
 - Light and dark mode, system accent color, launch at login
 - English and German
 
 ## Installation
 
-Build the disk image (see below), open it and drag the app into the *Applications* folder.
-Images that are not notarized are blocked by Gatekeeper on other Macs; allow the app once under
+Download the disk image from the [latest release](https://github.com/rtulke/Stargazers/releases/latest),
+open it and drag the app into the *Applications* folder.
+
+The releases are not notarized yet, so Gatekeeper blocks the first launch. Allow the app once under
 *System Settings → Privacy & Security → Open Anyway*.
 
 ## Signing In
@@ -42,7 +48,7 @@ compares the star count between refreshes. Losses are therefore only known from 
 and are dated to the refresh that noticed them. A `≥` marks periods that are not fully covered, which
 only happens for repositories with thousands of new stars.
 
-The history is stored in `~/Library/Application Support/GitHubStarWatcher/history.json`.
+The history is stored in `~/Library/Application Support/Stargazers/history.json`.
 
 ## Building
 
@@ -50,8 +56,8 @@ Requires Xcode 16 or later.
 
 ```bash
 swift test               # run the tests
-scripts/build-app.sh     # dist/GitHub Star Watcher.app (universal)
-scripts/build-dmg.sh     # dist/GitHubStarWatcher-<version>.dmg
+scripts/build-app.sh     # dist/Stargazers.app (universal)
+scripts/build-dmg.sh     # dist/Stargazers-<version>.dmg
 ```
 
 The scripts sign with a Developer ID or Apple Development certificate if there is one, and ad-hoc

@@ -1,5 +1,5 @@
 import Charts
-import StarWatcherCore
+import StargazersCore
 import SwiftUI
 
 /// Total stars, growth in the selected period and its distribution over time.
@@ -12,7 +12,7 @@ struct SummaryView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Total stars")
+                    Text("Stars received")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(growth.stars, format: .number)

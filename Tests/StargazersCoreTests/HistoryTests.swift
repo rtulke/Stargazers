@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import StarWatcherCore
+@testable import StargazersCore
 
 let now = Date(timeIntervalSince1970: 1_800_000_000)
 

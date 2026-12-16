@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the app and packs it into "dist/GitHubStarWatcher-<version>.dmg".
+# Builds the app and packs it into "dist/Stargazers-<version>.dmg".
 #
 # NOTARY_PROFILE  optional notarytool keychain profile; notarizes and staples
 #                 the image (requires a Developer ID signature)
@@ -8,14 +8,14 @@ cd "$(dirname "$0")/.."
 
 scripts/build-app.sh
 
-dmg="dist/GitHubStarWatcher-$(<VERSION).dmg"
+dmg="dist/Stargazers-$(<VERSION).dmg"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 
-cp -R "dist/GitHub Star Watcher.app" "$staging/"
+cp -R "dist/Stargazers.app" "$staging/"
 ln -s /Applications "$staging/Applications"
 rm -f "$dmg"
-hdiutil create -quiet -volname "GitHub Star Watcher" -srcfolder "$staging" \
+hdiutil create -quiet -volname "Stargazers" -srcfolder "$staging" \
     -fs HFS+ -format UDZO "$dmg"
 
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then

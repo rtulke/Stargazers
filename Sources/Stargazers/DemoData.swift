@@ -1,6 +1,6 @@
 #if DEBUG
     import AppKit
-    import StarWatcherCore
+    import StargazersCore
     import SwiftUI
 
     /// Fictional data for README screenshots.
@@ -50,7 +50,10 @@
         static func renderScreenshots(to directory: URL, model: AppModel) {
             Task {
                 let now = Date.now
-                let keys = ["authMethod", "period", "sortOrder"]
+                let keys = [
+                    "authMethod", "period", "sortOrder", "showSources", "showForks", "showPublic",
+                    "showPrivate", "showArchived", "showStarless",
+                ]
                 let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
                 model.loadDemo(state(now: now))
                 let shots: [(String, NSAppearance.Name, AnyView)] = [

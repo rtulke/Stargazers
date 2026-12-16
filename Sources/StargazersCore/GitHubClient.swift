@@ -129,7 +129,7 @@ public struct GitHubClient: Sendable {
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("GitHubStarWatcher", forHTTPHeaderField: "User-Agent")
+        request.setValue("Stargazers", forHTTPHeaderField: "User-Agent")
         request.httpBody = try JSONEncoder().encode(RequestBody(query: query, variables: variables))
 
         let (data, response) = try await transport(request)

@@ -1,10 +1,11 @@
-import StarWatcherCore
+import StargazersCore
 import SwiftUI
 
 /// Chronological feed of gained and lost stars, grouped by day.
 struct ActivityList: View {
     let entries: [ActivityEntry]
     let now: Date
+    var search = ""
 
     private var days: [(day: Date, entries: [ActivityEntry])] {
         Dictionary(grouping: entries) { Calendar.current.startOfDay(for: $0.date) }
@@ -13,7 +14,10 @@ struct ActivityList: View {
     }
 
     var body: some View {
-        if entries.isEmpty {
+        if entries.isEmpty, !search.isEmpty {
+            ContentUnavailableView.search(text: search)
+                .frame(maxHeight: .infinity)
+        } else if entries.isEmpty {
             ContentUnavailableView("No activity yet", systemImage: "clock")
                 .frame(maxHeight: .infinity)
         } else {

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import StarWatcherCore
+@testable import StargazersCore
 
 private func repositoryJSON(_ id: String, _ name: String, stars: Int, starredAt: [String] = [], cursor: String? = nil) -> String {
     let edges = starredAt.enumerated().map {

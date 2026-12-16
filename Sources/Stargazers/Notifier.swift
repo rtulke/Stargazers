@@ -1,5 +1,5 @@
 import AppKit
-import StarWatcherCore
+import StargazersCore
 import UserNotifications
 
 /// Posts star changes to Notification Center.

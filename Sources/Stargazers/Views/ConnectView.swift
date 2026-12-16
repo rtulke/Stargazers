@@ -1,4 +1,4 @@
-import StarWatcherCore
+import StargazersCore
 import SwiftUI
 
 /// Lets the user pick how the app signs in to GitHub.

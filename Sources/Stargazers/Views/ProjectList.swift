@@ -1,11 +1,15 @@
-import StarWatcherCore
+import StargazersCore
 import SwiftUI
 
 struct ProjectList: View {
     let rows: [ProjectRow]
+    var search = ""
 
     var body: some View {
-        if rows.isEmpty {
+        if rows.isEmpty, !search.isEmpty {
+            ContentUnavailableView.search(text: search)
+                .frame(maxHeight: .infinity)
+        } else if rows.isEmpty {
             ContentUnavailableView("No projects with stars yet", systemImage: "star")
                 .frame(maxHeight: .infinity)
         } else {
@@ -57,7 +61,7 @@ private struct ProjectRowView: View {
         .help(repository.nameWithOwner)
         .contextMenu {
             Button("Open on GitHub") { openURL(repository.url) }
-            Button("Show Stargazers") { openURL(repository.stargazersURL) }
+            Button("Show Who Starred This") { openURL(repository.stargazersURL) }
             Button("Copy Link") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(repository.url.absoluteString, forType: .string)

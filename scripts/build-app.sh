@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds and signs "dist/GitHub Star Watcher.app".
+# Builds and signs "dist/Stargazers.app".
 #
 # CONFIGURATION  release (default, universal) or debug (host architecture)
 # SIGN_IDENTITY  codesign identity; defaults to Developer ID, then Apple
@@ -9,14 +9,14 @@ cd "$(dirname "$0")/.."
 
 configuration="${CONFIGURATION:-release}"
 version="$(<VERSION)"
-app="dist/GitHub Star Watcher.app"
+app="dist/Stargazers.app"
 
-flags=(-c "$configuration" --product GitHubStarWatcher)
+flags=(-c "$configuration" --product Stargazers)
 if [[ "$configuration" == release ]]; then
     flags+=(--arch arm64 --arch x86_64)
 fi
 swift build "${flags[@]}"
-binary="$(swift build "${flags[@]}" --show-bin-path)/GitHubStarWatcher"
+binary="$(swift build "${flags[@]}" --show-bin-path)/Stargazers"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
