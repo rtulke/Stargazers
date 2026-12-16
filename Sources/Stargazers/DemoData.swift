@@ -27,11 +27,15 @@
             }
             var histories: [String: RepositoryHistory] = [:]
             for project in projects {
-                let events = (0..<project.monthly).map { index in
+                let recent = project.monthly
+                let events = (0..<recent * 8).map { index in
+                    // The last 30 days first, then the rest of the year with a slight upward trend.
+                    let age = index < recent ? pow(random(), 1.4) * 30 : 30 + pow(random(), 1.3) * 335
+                    return
                     StarEvent(
                         userID: "\(project.name)\(index)",
                         login: "demo-\(users[Int(random() * 8) % 8])",
-                        date: now.addingTimeInterval(-pow(random(), 1.4) * 30 * 86_400))
+                        date: now.addingTimeInterval(-age * 86_400))
                 }
                 histories[project.name] = RepositoryHistory(
                     repository: Repository(
@@ -56,14 +60,15 @@
                 ]
                 let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
                 model.loadDemo(state(now: now))
-                let shots: [(String, NSAppearance.Name, AnyView)] = [
-                    ("projects-dark", .darkAqua, AnyView(PanelView(tab: .projects, fixedDate: now))),
-                    ("projects-light", .aqua, AnyView(PanelView(tab: .projects, fixedDate: now))),
-                    ("activity-dark", .darkAqua, AnyView(PanelView(tab: .activity, fixedDate: now))),
-                    ("settings", .aqua, AnyView(SettingsView())),
-                    ("connect", .aqua, AnyView(ConnectView().frame(width: 380, height: 540))),
+                let shots: [(String, NSAppearance.Name, Period, AnyView)] = [
+                    ("projects-dark", .darkAqua, .week, AnyView(PanelView(tab: .projects, fixedDate: now))),
+                    ("year-light", .aqua, .year, AnyView(PanelView(tab: .projects, fixedDate: now))),
+                    ("activity-dark", .darkAqua, .week, AnyView(PanelView(tab: .activity, fixedDate: now))),
+                    ("settings", .aqua, .week, AnyView(SettingsView())),
+                    ("connect", .aqua, .week, AnyView(ConnectView().frame(width: 380, height: 540))),
                 ]
-                for (name, appearance, view) in shots {
+                for (name, appearance, period, view) in shots {
+                    model.period = period
                     await render(view.environment(model), appearance, to: directory.appending(path: "\(name).png"))
                 }
                 for (key, value) in zip(keys, saved) { UserDefaults.standard.set(value, forKey: key) }

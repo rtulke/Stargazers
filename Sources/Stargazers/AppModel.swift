@@ -43,8 +43,6 @@ final class AppModel {
     private(set) var isRefreshing = false
     private(set) var lastError: String?
     private(set) var unavailableRepositories: [String] = []
-    /// Version of a newer release, if there is one.
-    private(set) var availableVersion: String?
 
     // MARK: Preferences
 
@@ -71,18 +69,6 @@ final class AppModel {
             if notificationsEnabled { notifier.requestPermission() }
         }
     }
-    var checksForUpdates: Bool {
-        didSet {
-            defaults.set(checksForUpdates, forKey: "checksForUpdates")
-            if checksForUpdates {
-                scheduleRefreshes()
-            } else {
-                updateTask?.cancel()
-                lastUpdateCheck = nil
-                availableVersion = nil
-            }
-        }
-    }
     private(set) var customRepositories: [String] {
         didSet { defaults.set(customRepositories, forKey: "customRepositories") }
     }
@@ -98,18 +84,16 @@ final class AppModel {
 
     private let defaults = UserDefaults.standard
     private let storage = HistoryStorage.standard
+    let updater = Updater()
     private let notifier = Notifier()
     private var schedule: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
-    /// Last successful check; failed ones are repeated with the next refresh.
-    private var lastUpdateCheck: Date?
-    private var updateTask: Task<Void, Never>?
     private var wakeObserver: (any NSObjectProtocol)?
 
     init() {
         let defaults = UserDefaults.standard
         defaults.register(defaults: [
-            "refreshMinutes": 30, "notificationsEnabled": true, "checksForUpdates": true,
+            "refreshMinutes": 30, "notificationsEnabled": true,
         ])
         authMethod = Self.load("authMethod", .none)
         period = Self.load("period", .week)
@@ -122,7 +106,6 @@ final class AppModel {
         }
         self.filter = filter
         notificationsEnabled = defaults.bool(forKey: "notificationsEnabled")
-        checksForUpdates = defaults.bool(forKey: "checksForUpdates")
         customRepositories = defaults.stringArray(forKey: "customRepositories") ?? []
         state = TrackerState()
     }
@@ -273,6 +256,7 @@ final class AppModel {
     func start() {
         state = storage.load()
         notifier.activate()
+        updater.start()
         scheduleRefreshes()
         // The schedule is suspended during sleep, so catch up right after waking.
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -285,30 +269,12 @@ final class AppModel {
         }
     }
 
-    /// Asks GitHub for a newer release.
-    func checkForUpdates() async throws {
-        let version = try await UpdateChecker(repository: AppInfo.repository)
-            .newerVersion(than: AppInfo.version)
-        try Task.checkCancellation()
-        lastUpdateCheck = .now
-        availableVersion = version
-    }
-
-    private func checkForUpdatesIfDue() {
-        guard checksForUpdates, lastUpdateCheck.map({ Date.now.timeIntervalSince($0) > 86_400 }) ?? true
-        else { return }
-        updateTask?.cancel()
-        // Being offline is no reason to bother the user.
-        updateTask = Task { try? await checkForUpdates() }
-    }
-
     /// Restarts the refresh timer, refreshing immediately if the data is due.
     private func scheduleRefreshes() {
         schedule?.cancel()
         schedule = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                self.checkForUpdatesIfDue()
                 let interval = TimeInterval(self.refreshMinutes * 60)
                 let age = self.state.lastRefresh.map { Date.now.timeIntervalSince($0) } ?? .infinity
                 var delay = interval - age

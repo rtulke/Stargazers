@@ -35,5 +35,15 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Robert Tulke, rt@debian.sh</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/rtulke/Stargazers/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>VnVHXl7qbvcQOFDbQPvnipZHKEpavFFFJwavY3/IBsI=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

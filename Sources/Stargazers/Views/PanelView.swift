@@ -22,8 +22,8 @@ struct PanelView: View {
                     ConnectView()
                 }
                 Divider()
-                if let version = model.availableVersion {
-                    UpdateBanner(version: version)
+                if model.updater.status != .idle {
+                    UpdateBanner(updater: model.updater)
                     Divider()
                 }
                 FooterView()
@@ -133,15 +133,25 @@ private struct SearchField: View {
 }
 
 private struct UpdateBanner: View {
-    let version: String
+    let updater: Updater
 
     var body: some View {
         HStack {
-            Label("Version \(version) is available", systemImage: "arrow.down.circle.fill")
-            Spacer()
-            Link("Download", destination: AppInfo.latestReleaseURL)
+            switch updater.status {
+            case .idle:
+                EmptyView()
+            case .available(let version):
+                Label("Version \(version) is available", systemImage: "arrow.down.circle.fill")
+                Spacer()
+                Button("Install …") { updater.installOrCheck() }
+            case .ready(let version):
+                Label("Version \(version) is ready", systemImage: "checkmark.circle.fill")
+                Spacer()
+                Button("Relaunch") { updater.installOrCheck() }
+            }
         }
         .font(.callout)
+        .controlSize(.small)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(Color.accentColor.opacity(0.12))

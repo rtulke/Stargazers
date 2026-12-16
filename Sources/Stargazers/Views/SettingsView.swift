@@ -26,11 +26,16 @@ private struct GeneralSettings: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var updater = model.updater
         Form {
             Section {
                 LaunchAtLoginToggle()
                 Toggle("Notify about star changes", isOn: $model.notificationsEnabled)
-                Toggle("Check for updates daily", isOn: $model.checksForUpdates)
+            }
+            Section {
+                Toggle("Check for updates daily", isOn: $updater.checksAutomatically)
+                Toggle("Download updates automatically", isOn: $updater.downloadsAutomatically)
+                    .disabled(!updater.checksAutomatically)
             }
             Section {
                 Picker("Show in menu bar", selection: $model.menuBarDisplay) {
@@ -142,12 +147,7 @@ private struct AccountSettings: View {
 }
 
 private struct AboutView: View {
-    private enum UpdateStatus {
-        case idle, checking, upToDate, failed
-    }
-
     @Environment(AppModel.self) private var model
-    @State private var updateStatus = UpdateStatus.idle
 
     var body: some View {
         VStack(spacing: 10) {
@@ -166,44 +166,15 @@ private struct AboutView: View {
             Link(destination: AppInfo.projectURL) {
                 Text(verbatim: "github.com/rtulke/Stargazers")
             }
-            updates
-                .frame(height: 44)
+            Group {
+                if case .ready(let version) = model.updater.status {
+                    Button("Relaunch and Install \(version)") { model.updater.installOrCheck() }
+                } else {
+                    Button("Check for Updates …") { model.updater.installOrCheck() }
+                }
+            }
+            .padding(.top, 6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    @ViewBuilder
-    private var updates: some View {
-        if let version = model.availableVersion {
-            Link("Download version \(version)", destination: AppInfo.latestReleaseURL)
-                .buttonStyle(.borderedProminent)
-        } else {
-            VStack(spacing: 4) {
-                Button("Check for Updates", action: checkForUpdates)
-                    .disabled(updateStatus == .checking)
-                Group {
-                    switch updateStatus {
-                    case .idle: Text(verbatim: " ")
-                    case .checking: Text("Checking …")
-                    case .upToDate: Text("You have the latest version.")
-                    case .failed: Text("The check failed. Please try again later.")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func checkForUpdates() {
-        updateStatus = .checking
-        Task {
-            do {
-                try await model.checkForUpdates()
-                updateStatus = model.availableVersion == nil ? .upToDate : .idle
-            } catch {
-                updateStatus = .failed
-            }
-        }
     }
 }

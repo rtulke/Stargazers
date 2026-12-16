@@ -7,8 +7,9 @@ Stargazers is an independent project and not affiliated with GitHub.
 ![macOS](https://img.shields.io/badge/macOS-14%2B-lightgrey.svg)
 
 <p>
-  <img src="docs/projects-dark.png" width="380" alt="Project list with growth per project">
-  <img src="docs/activity-dark.png" width="380" alt="Activity feed">
+  <img src="docs/projects-dark.png" width="32%" alt="Growth per project in the last week">
+  <img src="docs/year-light.png" width="32%" alt="Growth per project in the last 12 months">
+  <img src="docs/activity-dark.png" width="32%" alt="Activity feed">
 </p>
 
 ## Features
@@ -21,7 +22,7 @@ Stargazers is an independent project and not affiliated with GitHub.
 - Choose what counts: sources, forks, public, private and archived repositories
 - Search projects by name or language, and the activity feed by user
 - Watch repositories of other owners as well
-- Daily check for new releases (can be turned off)
+- Automatic updates: downloaded in the background, installed with one click on *Relaunch*
 - Light and dark mode, system accent color, launch at login
 - English and German
 
@@ -39,7 +40,7 @@ The releases are not notarized yet, so Gatekeeper blocks the first launch. Allow
   from `gh` for each refresh and not stored by the app.
 - **Personal access token**: stored in your keychain. No scopes are needed for public repositories.
 
-The app only talks to `api.github.com` and loads avatars from GitHub.
+The app only talks to GitHub: the API, avatars and its own releases.
 
 ## How Growth Is Calculated
 
@@ -63,6 +64,19 @@ scripts/build-dmg.sh     # dist/Stargazers-<version>.dmg
 The scripts sign with a Developer ID or Apple Development certificate if there is one, and ad-hoc
 otherwise. Set `SIGN_IDENTITY` to choose an identity and `NOTARY_PROFILE` to notarize the image with a
 `notarytool` keychain profile. The version is read from the `VERSION` file.
+
+## Releasing
+
+Updates are delivered with [Sparkle](https://sparkle-project.org). Every image is signed with an EdDSA key
+whose private half is in the maintainer's login keychain; installed apps reject anything else.
+
+```bash
+scripts/build-dmg.sh       # after raising VERSION
+scripts/make-appcast.sh    # dist/appcast.xml
+gh release create v<version> dist/Stargazers-<version>.dmg dist/appcast.xml
+```
+
+Both files have to be attached, as the app reads `appcast.xml` from the latest release.
 
 ## Author
 
